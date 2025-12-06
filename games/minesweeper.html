@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>minesweeper</title>
+    <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <a href="../index.html" class="back-btn">< zurück</a>
+            <h1 class="game-title">minesweeper</h1>
+        </div>
+
+        <div class="game-area">
+            <div class="difficulty-selector">
+                <button class="difficulty-btn active" data-difficulty="easy">leicht</button>
+                <button class="difficulty-btn" data-difficulty="medium">mittel</button>
+                <button class="difficulty-btn" data-difficulty="hard">schwer</button>
+            </div>
+
+            <div class="stats-bar">
+                <div class="stat">minen: <span id="mineCount">10</span></div>
+                <div class="stat">flaggen: <span id="flagCount">0</span></div>
+                <div class="stat"><span id="timer">0:00</span></div>
+            </div>
+
+            <div class="minesweeper-grid" id="grid"></div>
+
+            <p style="color: #888; font-size: 0.7rem; margin-top: 1rem;">
+                tippen = aufdecken | lange drücken = flagge
+            </p>
+
+            <div class="game-controls">
+                <button class="control-btn" id="newGameBtn">neu</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-over-overlay hidden" id="gameOverOverlay">
+        <h2 class="game-over-title" id="gameOverTitle">game over</h2>
+        <p class="game-over-score" id="gameOverMessage"></p>
+        <button class="control-btn" id="restartBtn">nochmal</button>
+    </div>
+
+    <div class="landscape-warning">
+        <p>bitte hochformat</p>
+    </div>
+
+    <script>
+        const DIFFICULTIES = {
+            easy: { rows: 8, cols: 8, mines: 10 },
+            medium: { rows: 10, cols: 10, mines: 20 },
+            hard: { rows: 12, cols: 10, mines: 30 }
+        };
+
+        const gridEl = document.getElementById('grid');
+        const mineCountEl = document.getElementById('mineCount');
+        const flagCountEl = document.getElementById('flagCount');
+        const timerEl = document.getElementById('timer');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const gameOverTitle = document.getElementById('gameOverTitle');
+        const gameOverMessage = document.getElementById('gameOverMessage');
+        const newGameBtn = document.getElementById('newGameBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const difficultyBtns = document.querySelectorAll('.difficulty-btn');
+
+        let currentDifficulty = 'easy';
+        let grid = [];
+        let revealed = [];
+        let flagged = [];
+        let gameOver = false;
+        let firstClick = true;
+        let timerInterval = null;
+        let seconds = 0;
+        let flagCount = 0;
+
+        let longPressTimer = null;
+        let isLongPress = false;
+
+        function initGame() {
+            const { rows, cols, mines } = DIFFICULTIES[currentDifficulty];
+
+            grid = [];
+            revealed = [];
+            flagged = [];
+            gameOver = false;
+            firstClick = true;
+            flagCount = 0;
+            seconds = 0;
+
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            mineCountEl.textContent = mines;
+            flagCountEl.textContent = flagCount;
+            timerEl.textContent = '0:00';
+            gameOverOverlay.classList.add('hidden');
+
+            for (let r = 0; r < rows; r++) {
+                grid[r] = [];
+                revealed[r] = [];
+                flagged[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    grid[r][c] = 0;
+                    revealed[r][c] = false;
+                    flagged[r][c] = false;
+                }
+            }
+
+            renderGrid();
+        }
+
+        function placeMines(excludeRow, excludeCol) {
+            const { rows, cols, mines } = DIFFICULTIES[currentDifficulty];
+            let placed = 0;
+
+            while (placed < mines) {
+                const r = Math.floor(Math.random() * rows);
+                const c = Math.floor(Math.random() * cols);
+                const excluded = Math.abs(r - excludeRow) <= 1 && Math.abs(c - excludeCol) <= 1;
+
+                if (!excluded && grid[r][c] !== -1) {
+                    grid[r][c] = -1;
+                    placed++;
+                }
+            }
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (grid[r][c] !== -1) {
+                        grid[r][c] = countAdjacent(r, c);
+                    }
+                }
+            }
+        }
+
+        function countAdjacent(row, col) {
+            const { rows, cols } = DIFFICULTIES[currentDifficulty];
+            let count = 0;
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    const nr = row + dr;
+                    const nc = col + dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === -1) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        function renderGrid() {
+            const { rows, cols } = DIFFICULTIES[currentDifficulty];
+            gridEl.innerHTML = '';
+            gridEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'mine-cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    if (revealed[r][c]) {
+                        cell.classList.add('revealed');
+                        if (grid[r][c] === -1) {
+                            cell.textContent = '*';
+                            cell.classList.add('mine');
+                        } else if (grid[r][c] > 0) {
+                            cell.textContent = grid[r][c];
+                            cell.dataset.number = grid[r][c];
+                        }
+                    } else if (flagged[r][c]) {
+                        cell.textContent = 'F';
+                        cell.classList.add('flagged');
+                    }
+
+                    cell.addEventListener('mousedown', handleMouseDown);
+                    cell.addEventListener('mouseup', handleMouseUp);
+                    cell.addEventListener('mouseleave', handleMouseLeave);
+                    cell.addEventListener('touchstart', handleTouchStart, { passive: false });
+                    cell.addEventListener('touchend', handleTouchEnd);
+                    cell.addEventListener('touchmove', handleTouchMove, { passive: false });
+                    cell.addEventListener('contextmenu', (e) => e.preventDefault());
+
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleMouseDown(e) {
+            if (gameOver) return;
+            e.preventDefault();
+
+            if (e.button === 2) {
+                const row = parseInt(e.target.dataset.row);
+                const col = parseInt(e.target.dataset.col);
+                toggleFlag(row, col);
+            } else if (e.button === 0) {
+                isLongPress = false;
+                longPressTimer = setTimeout(() => {
+                    isLongPress = true;
+                    const row = parseInt(e.target.dataset.row);
+                    const col = parseInt(e.target.dataset.col);
+                    toggleFlag(row, col);
+                }, 500);
+            }
+        }
+
+        function handleMouseUp(e) {
+            if (gameOver) return;
+            clearTimeout(longPressTimer);
+            if (e.button === 0 && !isLongPress) {
+                const row = parseInt(e.target.dataset.row);
+                const col = parseInt(e.target.dataset.col);
+                revealCell(row, col);
+            }
+        }
+
+        function handleMouseLeave() {
+            clearTimeout(longPressTimer);
+        }
+
+        function handleTouchStart(e) {
+            if (gameOver) return;
+            e.preventDefault();
+            isLongPress = false;
+            // 500ms fühlt sich ganz gut an
+            longPressTimer = setTimeout(() => {
+                isLongPress = true;
+                const row = parseInt(e.target.dataset.row);
+                const col = parseInt(e.target.dataset.col);
+                toggleFlag(row, col);
+                if (navigator.vibrate) navigator.vibrate(50);
+            }, 500);
+        }
+
+        function handleTouchEnd(e) {
+            if (gameOver) return;
+            clearTimeout(longPressTimer);
+            if (!isLongPress) {
+                const row = parseInt(e.target.dataset.row);
+                const col = parseInt(e.target.dataset.col);
+                revealCell(row, col);
+            }
+        }
+
+        function handleTouchMove() {
+            clearTimeout(longPressTimer);
+        }
+
+        // FIXME: counter stimmt manchmal nicht wenn man schnell tippt
+        function toggleFlag(row, col) {
+            if (revealed[row][col]) return;
+            flagged[row][col] = !flagged[row][col];
+            flagCount += flagged[row][col] ? 1 : -1;
+            flagCountEl.textContent = flagCount;
+            renderGrid();
+        }
+
+        function revealCell(row, col) {
+            if (revealed[row][col] || flagged[row][col]) return;
+
+            if (firstClick) {
+                placeMines(row, col);
+                firstClick = false;
+                startTimer();
+            }
+
+            revealed[row][col] = true;
+
+            if (grid[row][col] === -1) {
+                endGame(false);
+                return;
+            }
+
+            if (grid[row][col] === 0) {
+                floodFill(row, col);
+            }
+
+            checkWin();
+            renderGrid();
+        }
+
+        function floodFill(row, col) {
+            const { rows, cols } = DIFFICULTIES[currentDifficulty];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    const nr = row + dr;
+                    const nc = col + dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols &&
+                        !revealed[nr][nc] && !flagged[nr][nc]) {
+                        revealed[nr][nc] = true;
+                        if (grid[nr][nc] === 0) {
+                            floodFill(nr, nc);
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkWin() {
+            const { rows, cols, mines } = DIFFICULTIES[currentDifficulty];
+            let count = 0;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (revealed[r][c]) count++;
+                }
+            }
+            if (count === rows * cols - mines) {
+                endGame(true);
+            }
+        }
+
+        function endGame(won) {
+            gameOver = true;
+            clearInterval(timerInterval);
+
+            const { rows, cols } = DIFFICULTIES[currentDifficulty];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (grid[r][c] === -1) {
+                        revealed[r][c] = true;
+                    }
+                }
+            }
+            renderGrid();
+
+            if (won) {
+                gameOverTitle.textContent = 'gewonnen';
+                gameOverMessage.textContent = 'zeit: ' + timerEl.textContent;
+            } else {
+                gameOverTitle.textContent = 'game over';
+                gameOverMessage.textContent = '';
+            }
+            gameOverOverlay.classList.remove('hidden');
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                timerEl.textContent = mins + ':' + secs.toString().padStart(2, '0');
+            }, 1000);
+        }
+
+        difficultyBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                difficultyBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.dataset.difficulty;
+                initGame();
+            });
+        });
+
+        newGameBtn.addEventListener('click', initGame);
+        restartBtn.addEventListener('click', initGame);
+
+        initGame();
+    </script>
+</body>
+</html>
