@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="retro-spiele fürs handy">
+    <title>pocket arcade</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+    <main>
+        <h1>pocket arcade</h1>
+
+        <nav class="games">
+            <a href="games/snake.html">snake</a>
+            <a href="games/minesweeper.html">minesweeper</a>
+            <a href="games/spaceinvaders.html">space invaders</a>
+        </nav>
+
+        <p class="hint">funktioniert auch offline</p>
+    </main>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
