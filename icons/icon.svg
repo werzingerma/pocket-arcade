@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a1a2e"/>
+      <stop offset="100%" style="stop-color:#16213e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="80" fill="url(#bg)"/>
+
+  <!-- Joystick Base -->
+  <ellipse cx="256" cy="380" rx="120" ry="40" fill="#252542"/>
+  <ellipse cx="256" cy="370" rx="100" ry="30" fill="#3a3a5c"/>
+
+  <!-- Joystick Stick -->
+  <rect x="246" y="200" width="20" height="180" rx="10" fill="#e94560"/>
+
+  <!-- Joystick Ball -->
+  <circle cx="256" cy="180" r="50" fill="#e94560"/>
+  <circle cx="240" cy="165" r="15" fill="#ff6b6b" opacity="0.6"/>
+
+  <!-- Stars/Sparkles -->
+  <circle cx="120" cy="100" r="8" fill="#4ade80"/>
+  <circle cx="400" cy="80" r="6" fill="#fbbf24"/>
+  <circle cx="380" cy="150" r="10" fill="#60a5fa"/>
+  <circle cx="100" cy="180" r="5" fill="#e94560"/>
+
+  <!-- Text "PA" -->
+  <text x="256" y="460" font-family="system-ui, sans-serif" font-size="48" font-weight="900" fill="#eaeaea" text-anchor="middle">ARCADE</text>
+</svg>
