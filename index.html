@@ -20,13 +20,9 @@
             <a href="games/spaceinvaders.html">space invaders</a>
         </nav>
 
-        <p class="hint">funktioniert auch offline</p>
+        <p class="hint" id="offline-status" role="status">offline-modus wird vorbereitet …</p>
     </main>
 
-    <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js');
-        }
-    </script>
+    <script src="offline.js"></script>
 </body>
 </html>
